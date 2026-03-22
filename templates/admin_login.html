@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RescueLink — Login</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#060810;--s1:#0a0d16;--s2:#0e1220;--br:#1c2540;--tx:#d4deff;--mu:#4a5580;--red:#ff3355;--rbg:rgba(255,51,85,.09);--rbd:rgba(255,51,85,.3);--grn:#00e5a0;--gbg:rgba(0,229,160,.09);--gbd:rgba(0,229,160,.25)}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;display:flex;align-items:center;justify-content:center;background-image:radial-gradient(ellipse at 25% 25%,rgba(255,51,85,.05) 0%,transparent 60%),radial-gradient(ellipse at 75% 75%,rgba(68,136,255,.04) 0%,transparent 60%)}
+.box{background:var(--s1);border:1px solid var(--br);border-radius:20px;padding:38px 30px;width:100%;max-width:350px;text-align:center}
+.ring{width:50px;height:50px;border-radius:50%;border:2px solid var(--red);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;animation:rp 2s infinite}
+@keyframes rp{0%,100%{box-shadow:0 0 0 0 rgba(255,51,85,.4)}50%{box-shadow:0 0 0 7px rgba(255,51,85,0)}}
+.inner{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff5566,#bb0022)}
+h1{font-size:24px;font-weight:700;letter-spacing:3px;margin-bottom:3px}
+h1 span{color:var(--red)}
+.sub{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--mu);letter-spacing:2px;margin-bottom:26px}
+.fg{margin-bottom:13px;text-align:left}
+label{display:block;font-size:10px;color:var(--mu);margin-bottom:4px;font-family:'JetBrains Mono',monospace;letter-spacing:1px;text-transform:uppercase}
+input{width:100%;background:var(--s2);border:1px solid var(--br);border-radius:9px;color:var(--tx);font-size:14px;padding:11px 13px;outline:none;font-family:'Space Grotesk',sans-serif;transition:border-color .15s}
+input:focus{border-color:var(--red)}
+.btn{width:100%;background:var(--red);color:#fff;border:none;border-radius:9px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:'Space Grotesk',sans-serif;letter-spacing:1px;margin-top:4px;box-shadow:0 0 20px rgba(255,51,85,.22)}
+.btn:hover{opacity:.88}.btn:active{transform:scale(.98)}
+.err{background:var(--rbg);border:1px solid var(--rbd);border-radius:7px;color:var(--red);padding:9px 13px;font-size:12px;margin-bottom:14px;font-family:'JetBrains Mono',monospace}
+hr{border:none;border-top:1px solid var(--br);margin:20px 0 0}
+a{display:block;margin-top:14px;font-size:11px;color:var(--mu);text-decoration:none;font-family:'JetBrains Mono',monospace}
+a:hover{color:var(--grn)}
+.hint{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--mu);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="ring"><div class="inner"></div></div>
+  <h1>RESCUE<span>LINK</span></h1>
+  <div class="sub">BASE STATION v5</div>
+  {% if error %}<div class="err">⚠ {{ error }}</div>{% endif %}
+  <form method="POST">
+    <div class="fg"><label>Username</label><input type="text" name="username" placeholder="admin" required autofocus autocomplete="off"></div>
+    <div class="fg"><label>Password</label><input type="password" name="password" placeholder="••••••••" required></div>
+    <button type="submit" class="btn">ACCESS BASE STATION</button>
+  </form>
+  <hr>
+  <a href="/">↗ Field Terminal</a>
+  <div class="hint">Default: admin / admin123</div>
+</div>
+</body>
+</html>

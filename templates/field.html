@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>RescueLink</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#060810;--s1:#0a0d16;--s2:#0e1220;--s3:#131828;
+  --br:#1c2540;--br2:#242d50;
+  --tx:#d4deff;--mu:#4a5580;
+  --red:#ff3355;--rbg:rgba(255,51,85,.09);--rbd:rgba(255,51,85,.3);
+  --grn:#00e5a0;--gbg:rgba(0,229,160,.09);--gbd:rgba(0,229,160,.25);
+  --blu:#4488ff;--bbg:rgba(68,136,255,.09);--bbd:rgba(68,136,255,.25);
+  --yel:#ffcc00;--ybg:rgba(255,204,0,.09);--ybd:rgba(255,204,0,.25);
+  --ora:#ff8840;
+  --f:'Space Grotesk',sans-serif;--fm:'JetBrains Mono',monospace;
+  --r:12px;--r2:8px;
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--f);background:var(--bg);color:var(--tx);font-size:14px;display:flex;flex-direction:column}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--br2);border-radius:2px}
+
+/* ── Disaster overlay ── */
+#dov{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.96);flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;animation:fdin .4s ease}
+#dov.show{display:flex}
+@keyframes fdin{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+.dov-icon{font-size:60px;margin-bottom:14px;animation:shake .5s ease 3}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.dov-title{font-size:30px;font-weight:700;color:var(--red);letter-spacing:1px;margin-bottom:6px}
+.dov-type{font-size:17px;font-weight:600;margin-bottom:4px}
+.dov-zone{font-size:13px;color:var(--mu);font-family:var(--fm);margin-bottom:14px}
+.dov-sev{display:inline-block;padding:4px 14px;border-radius:20px;font-weight:700;font-size:12px;font-family:var(--fm);margin-bottom:18px;border:1px solid}
+.dov-sev.critical{background:var(--rbg);border-color:var(--rbd);color:var(--red)}
+.dov-sev.high{background:rgba(255,136,64,.1);border-color:rgba(255,136,64,.3);color:var(--ora)}
+.dov-sev.medium{background:var(--ybg);border-color:var(--ybd);color:var(--yel)}
+.dov-inst{background:var(--s2);border:1px solid var(--br);border-radius:var(--r2);padding:14px;font-size:13px;line-height:1.8;margin-bottom:18px;text-align:left;max-width:380px;width:100%}
+.dov-btn{background:var(--red);color:#fff;border:none;border-radius:var(--r2);padding:13px 30px;font-size:14px;font-weight:700;font-family:var(--f);cursor:pointer}
+
+/* ── Disaster banner ── */
+#dbanner{display:none;background:linear-gradient(135deg,#1a0008,#200010);border-bottom:2px solid var(--red);padding:9px 14px;flex-shrink:0}
+#dbanner.show{display:flex;align-items:center;gap:9px}
+.db-pulse{width:9px;height:9px;border-radius:50%;background:var(--red);flex-shrink:0;animation:dbp 1s infinite}
+@keyframes dbp{0%,100%{box-shadow:0 0 0 0 rgba(255,51,85,.5)}50%{box-shadow:0 0 0 5px rgba(255,51,85,0)}}
+.db-txt{flex:1;font-size:12px;font-weight:600;color:var(--red)}
+.db-sub{font-size:10px;color:rgba(255,51,85,.55);font-family:var(--fm)}
+.db-x{font-size:10px;color:var(--mu);font-family:var(--fm);cursor:pointer;padding:3px 7px;border:1px solid var(--br);border-radius:5px;flex-shrink:0}
+
+/* ── Reply notification ── */
+#reply-notif{display:none;background:var(--bbg);border-bottom:1px solid var(--bbd);padding:8px 14px;flex-shrink:0;align-items:center;gap:8px;cursor:pointer}
+#reply-notif.show{display:flex}
+.rn-dot{width:8px;height:8px;border-radius:50%;background:var(--blu);flex-shrink:0;animation:dbp 1.2s infinite}
+.rn-txt{flex:1;font-size:12px;color:var(--blu)}
+
+/* ── Header ── */
+header{background:var(--s1);border-bottom:1px solid var(--br);padding:0 14px;height:50px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.logo{display:flex;align-items:center;gap:7px}
+.logo-ring-wrap{position:relative;width:26px;height:26px}
+.lring{position:absolute;inset:0;border-radius:50%;border:2px solid var(--red);animation:lrp 2s ease infinite}
+@keyframes lrp{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.18);opacity:.4}}
+.ldot{position:absolute;inset:5px;border-radius:50%;background:var(--red)}
+.logo-t{font-size:16px;font-weight:700;letter-spacing:1.5px}
+.logo-t span{color:var(--red)}
+#mbadge{font-family:var(--fm);font-size:10px;padding:3px 8px;border-radius:20px;border:1px solid;margin-left:5px;display:none}
+#mbadge.disaster{border-color:var(--rbd);color:var(--red);background:var(--rbg);display:inline-block}
+#mbadge.personal{border-color:var(--gbd);color:var(--grn);background:var(--gbg);display:inline-block}
+.cpill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-family:var(--fm);font-size:10px;border:1px solid;transition:all .3s}
+.cpill.ok{border-color:var(--gbd);color:var(--grn);background:var(--gbg)}
+.cpill.off{border-color:var(--rbd);color:var(--red);background:var(--rbg)}
+.cpill .cd{width:5px;height:5px;border-radius:50%;background:currentColor}
+
+/* ── Scroll area ── */
+.scroll{flex:1;overflow-y:auto;padding-bottom:84px}
+
+/* ── SOS hero ── */
+.sos-hero{padding:18px 14px 10px;display:flex;flex-direction:column;align-items:center}
+.sos-wrap{position:relative;width:170px;height:170px;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+.sr{position:absolute;border-radius:50%;border:2px solid rgba(255,51,85,.35);animation:srp 2s ease infinite}
+.sr:nth-child(1){inset:0}.sr:nth-child(2){inset:-13px;animation-delay:.35s}.sr:nth-child(3){inset:-26px;animation-delay:.7s}
+@keyframes srp{0%,100%{opacity:.6;transform:scale(1)}50%{opacity:.1;transform:scale(1.05)}}
+.sos-btn{width:132px;height:132px;border-radius:50%;border:none;background:radial-gradient(circle at 35% 35%,#ff5566,#bb0022);color:#fff;font-family:var(--f);font-weight:700;letter-spacing:2px;cursor:pointer;position:relative;z-index:1;box-shadow:0 6px 28px rgba(255,51,85,.55),0 0 0 3px rgba(255,51,85,.12);transition:transform .14s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.sos-btn:active{transform:scale(.92)}.sos-btn .si{font-size:26px}.sos-btn .st{font-size:13px;letter-spacing:3px}
+.sos-btn.busy{animation:sblink .25s infinite}
+@keyframes sblink{0%,100%{opacity:1}50%{opacity:.45}}
+.sos-status{font-size:12px;color:var(--mu);font-family:var(--fm);text-align:center;max-width:230px}
+.sos-etag{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:20px;font-size:10px;font-family:var(--fm);font-weight:600;margin-top:6px;border:1px solid}
+.sos-etag.disaster{background:var(--rbg);border-color:var(--rbd);color:var(--red)}
+.sos-etag.personal{background:var(--gbg);border-color:var(--gbd);color:var(--grn)}
+
+/* ── Section ── */
+.sec{padding:0 13px 13px}
+.sec-title{font-size:10px;font-weight:600;color:var(--mu);letter-spacing:1.5px;text-transform:uppercase;font-family:var(--fm);margin-bottom:9px}
+
+/* ── Quick actions ── */
+.qa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.qa{background:var(--s2);border:1px solid var(--br);border-radius:var(--r);padding:13px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;transition:all .2s}
+.qa:hover{border-color:var(--br2);transform:translateY(-1px)}
+.qa:active{transform:scale(.96)}
+.qa-i{font-size:21px}.qa-l{font-size:11px;font-weight:600;color:var(--mu);text-align:center}
+.qa.red-qa{border-color:rgba(255,51,85,.2);background:var(--rbg)}.qa.red-qa .qa-l{color:var(--red)}
+
+/* ── Map ── */
+.map-card{margin:0 13px 13px;border-radius:var(--r);overflow:hidden;border:1px solid var(--br)}
+#map{height:230px;width:100%}
+.mstatus{padding:7px 12px;background:var(--s2);font-family:var(--fm);font-size:11px;color:var(--mu)}
+.mstatus.ok{color:var(--grn)}.mstatus.warn{color:var(--yel)}.mstatus.err{color:var(--red)}
+
+/* ── Tabs ── */
+.tabs-card{margin:0 13px 13px;background:var(--s1);border:1px solid var(--br);border-radius:var(--r);overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--br);background:var(--s2)}
+.tab{flex:1;padding:10px 3px;font-size:11px;font-weight:600;background:none;border:none;color:var(--mu);cursor:pointer;border-bottom:2px solid transparent;font-family:var(--f);transition:all .15s;position:relative}
+.tab.on{color:var(--red);border-bottom-color:var(--red);background:var(--s1)}
+.tab .tbadge{position:absolute;top:4px;right:4px;width:14px;height:14px;border-radius:50%;background:var(--red);color:#fff;font-size:8px;display:flex;align-items:center;justify-content:center;font-family:var(--fm)}
+.tp{display:none;padding:14px}.tp.on{display:block}
+
+/* ── Form ── */
+.fg{margin-bottom:11px}
+.fl{display:block;font-size:10px;font-weight:600;color:var(--mu);margin-bottom:4px;letter-spacing:.5px;text-transform:uppercase;font-family:var(--fm)}
+input,textarea,select{width:100%;background:var(--s2);border:1px solid var(--br);border-radius:var(--r2);color:var(--tx);font-size:13px;padding:9px 11px;outline:none;font-family:var(--f);transition:border-color .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--blu)}
+textarea{resize:vertical;min-height:65px;line-height:1.6}
+select option{background:var(--s2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:10px 16px;border-radius:var(--r2);font-size:13px;font-weight:700;cursor:pointer;border:none;font-family:var(--f);transition:opacity .15s,transform .1s}
+.btn:active{transform:scale(.97)}.btn:hover{opacity:.87}
+.btn-red{background:var(--red);color:#fff}.btn-blu{background:var(--blu);color:#fff}
+.btn-ghost{background:var(--s2);color:var(--tx);border:1px solid var(--br)}.btn-full{width:100%}
+
+/* ── Chat ── */
+.chat-msgs{height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:2px 0 6px}
+.msg{max-width:82%;padding:8px 11px;border-radius:10px;font-size:13px;line-height:1.5}
+.msg .mw{font-size:10px;font-family:var(--fm);opacity:.55;margin-bottom:2px}
+.msg.field{background:var(--s3);border:1px solid var(--br);align-self:flex-start}
+.msg.base{background:var(--bbg);border:1px solid var(--bbd);align-self:flex-end}
+.msg.broadcast{background:rgba(170,102,255,.08);border:1px solid rgba(170,102,255,.2);align-self:center;font-size:12px;max-width:90%}
+.msg.field .mw{color:var(--red)}.msg.base .mw{color:var(--blu);text-align:right}
+.msg.broadcast .mw{color:#aa66ff;text-align:center}
+.msg.sys{background:var(--gbg);border:1px solid var(--gbd);align-self:center;font-size:10px;color:var(--grn);font-family:var(--fm)}
+.chat-row{display:flex;gap:7px;margin-top:10px}
+.chat-row input{flex:1}
+
+/* ── Mine reports ── */
+.ri{padding:11px 0;border-bottom:1px solid var(--br)}.ri:last-child{border-bottom:none}
+.ri-top{display:flex;align-items:center;gap:5px;margin-bottom:4px;flex-wrap:wrap}
+.ri-type{font-weight:600;font-size:13px}
+.ri-meta{font-size:11px;color:var(--mu);font-family:var(--fm)}
+.ri-det{font-size:12px;color:var(--mu);margin-top:3px}
+.ri.updated{animation:riup .5s ease}
+@keyframes riup{0%,100%{background:transparent}50%{background:rgba(0,229,160,.06)}}
+
+/* ── First Aid ── */
+.ag2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.ac{background:var(--s2);border:1px solid var(--br);border-radius:var(--r2);padding:13px;cursor:pointer;transition:all .2s}
+.ac:hover{border-color:rgba(255,51,85,.3);background:var(--rbg)}
+.ac .ai{font-size:20px;margin-bottom:4px}.ac .at{font-size:12px;font-weight:600}.ac .ad{font-size:10px;color:var(--mu);margin-top:2px}
+
+/* ── Aid modal ── */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:500;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.mbox{background:var(--s1);border:1px solid var(--br);border-radius:16px 16px 0 0;padding:18px;width:100%;max-width:480px;max-height:78vh;overflow-y:auto}
+.mbox h3{font-size:17px;font-weight:700;color:var(--red);margin-bottom:12px}
+.as{display:flex;gap:9px;margin-bottom:9px;font-size:13px;line-height:1.6}
+.an{min-width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:2px}
+
+/* ── Setup modal ── */
+.smod{display:none;position:fixed;inset:0;background:rgba(0,0,0,.97);z-index:900;align-items:center;justify-content:center;padding:18px}
+.smod.open{display:flex}
+.sbox{background:var(--s1);border:1px solid var(--br);border-radius:20px;padding:30px 22px;max-width:330px;width:100%;text-align:center}
+.sbox .sl{font-size:44px;margin-bottom:11px}
+.sbox h2{font-size:22px;font-weight:700;letter-spacing:1px;margin-bottom:3px}
+.sbox h2 span{color:var(--red)}
+.sbox p{font-size:12px;color:var(--mu);margin-bottom:20px;line-height:1.6}
+
+/* ── Badges ── */
+.badge{display:inline-block;font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;font-family:var(--fm);text-transform:uppercase;border:1px solid}
+.badge-open{background:var(--ybg);color:var(--yel);border-color:var(--ybd)}
+.badge-resolved{background:var(--gbg);color:var(--grn);border-color:var(--gbd)}
+.badge-closed{background:var(--s3);color:var(--mu);border-color:var(--br)}
+.badge-high{background:var(--rbg);color:var(--red);border-color:var(--rbd)}
+.badge-medium{background:var(--ybg);color:var(--yel);border-color:var(--ybd)}
+.badge-low{background:var(--gbg);color:var(--grn);border-color:var(--gbd)}
+.badge-disaster{background:var(--rbg);color:var(--red);border-color:var(--rbd)}
+.badge-personal{background:var(--gbg);color:var(--grn);border-color:var(--gbd)}
+
+/* ── Toast ── */
+.toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:800;display:flex;flex-direction:column;gap:7px;align-items:center;pointer-events:none}
+.toast{background:var(--s1);border:1px solid var(--br);border-radius:8px;padding:9px 16px;font-size:11px;font-family:var(--fm);animation:tin .3s ease;white-space:nowrap}
+.toast.ok{border-color:var(--gbd);color:var(--grn)}.toast.err{border-color:var(--rbd);color:var(--red)}.toast.warn{border-color:var(--ybd);color:var(--yel)}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<!-- Disaster overlay -->
+<div id="dov">
+  <div class="dov-icon" id="dov-icon">⚠️</div>
+  <div class="dov-title">DISASTER ALERT</div>
+  <div class="dov-type" id="dov-type"></div>
+  <div class="dov-zone" id="dov-zone"></div>
+  <div class="dov-sev" id="dov-sev"></div>
+  <div class="dov-inst" id="dov-inst"></div>
+  <button class="dov-btn" onclick="document.getElementById('dov').classList.remove('show')">I UNDERSTAND — CLOSE</button>
+</div>
+
+<!-- Aid modal -->
+<div class="modal" id="aidModal">
+  <div class="mbox">
+    <h3 id="aidTitle"></h3>
+    <div id="aidContent"></div>
+    <button class="btn btn-ghost btn-full" style="margin-top:13px" onclick="closeAid()">Close</button>
+  </div>
+</div>
+
+<!-- Setup modal -->
+<div class="smod open" id="smod">
+  <div class="sbox">
+    <div class="sl">🚨</div>
+    <h2>RESCUE<span>LINK</span></h2>
+    <p>Emergency field terminal.<br>Enter your name or unit ID.</p>
+    <div class="fg"><input type="text" id="sname" placeholder="e.g. Ravi Kumar / Unit 3" autofocus style="text-align:center;font-size:14px"></div>
+    <div class="fg"><input type="text" id="sphone" placeholder="Phone (optional)" style="text-align:center"></div>
+    <button class="btn btn-red btn-full" onclick="saveUser()" style="padding:13px;font-size:14px">Enter Field Terminal</button>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<!-- Disaster banner -->
+<div id="dbanner">
+  <div class="db-pulse"></div>
+  <div><div class="db-txt" id="db-txt"></div><div class="db-sub" id="db-sub"></div></div>
+  <div class="db-x" onclick="document.getElementById('dbanner').classList.remove('show');bannerDismissed=true">HIDE</div>
+</div>
+
+<!-- Reply notification -->
+<div id="reply-notif" onclick="openTab('chat');loadMyChat()">
+  <div class="rn-dot"></div>
+  <span class="rn-txt" id="rn-txt">Base Station replied to you — tap to view</span>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-ring-wrap"><div class="lring"></div><div class="ldot"></div></div>
+    <span class="logo-t">RESCUE<span>LINK</span></span>
+    <span id="mbadge"></span>
+  </div>
+  <div class="cpill off" id="cpill"><div class="cd"></div><span id="ctext">Offline</span></div>
+</header>
+
+<div class="scroll">
+
+  <!-- SOS -->
+  <div class="sos-hero">
+    <div class="sos-wrap">
+      <div class="sr"></div><div class="sr"></div><div class="sr"></div>
+      <button class="sos-btn" id="sosBtn" onclick="sendSOS()">
+        <span class="si">🚨</span><span class="st">SOS</span>
+      </button>
+    </div>
+    <div class="sos-status" id="sosStatus">Tap to send emergency alert with GPS to base station</div>
+    <div id="sosEtag" style="margin-top:7px"></div>
+  </div>
+
+  <!-- Quick actions -->
+  <div class="sec">
+    <div class="sec-title">Quick Actions</div>
+    <div class="qa-grid">
+      <div class="qa" onclick="getLoc()"><div class="qa-i">📍</div><div class="qa-l">My Location</div></div>
+      <div class="qa" onclick="showShelters()"><div class="qa-i">🏥</div><div class="qa-l">Shelters</div></div>
+      <div class="qa red-qa" onclick="call112()"><div class="qa-i">📞</div><div class="qa-l">Call 112</div></div>
+      <div class="qa" onclick="openTab('report')"><div class="qa-i">📋</div><div class="qa-l">Report</div></div>
+      <div class="qa" onclick="openTab('chat')"><div class="qa-i">💬</div><div class="qa-l">Chat</div></div>
+      <div class="qa" onclick="openTab('aid')"><div class="qa-i">🩸</div><div class="qa-l">First Aid</div></div>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <div class="map-card">
+    <div id="map"></div>
+    <div class="mstatus" id="mstatus">Tap "My Location" to share GPS position</div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs-card">
+    <div class="tabs">
+      <button class="tab on" id="tab-report" onclick="openTab('report')">📋 Report</button>
+      <button class="tab" id="tab-chat" onclick="openTab('chat');loadMyChat()">💬 Chat<span class="tbadge" id="chat-badge" style="display:none">0</span></button>
+      <button class="tab" id="tab-aid" onclick="openTab('aid')">🩸 Aid</button>
+      <button class="tab" id="tab-mine" onclick="openTab('mine');loadMine()">📁 Mine</button>
+    </div>
+
+    <!-- Report -->
+    <div class="tp on" id="tp-report">
+      <div class="fg"><div class="fl">Incident Type</div>
+        <select id="rtype"><option value="">Select...</option><option>Medical emergency</option><option>Fire</option><option>Structural collapse</option><option>Missing persons</option><option>Flooding</option><option>Supply request</option><option>Other</option></select>
+      </div>
+      <div class="fg"><div class="fl">Location</div><input type="text" id="rloc" placeholder="e.g. Near Anna Nagar overbridge"></div>
+      <div class="fg"><div class="fl">Severity</div>
+        <select id="rsev"><option value="low">Low — stable</option><option value="medium" selected>Medium</option><option value="high">High — life at risk</option></select>
+      </div>
+      <div class="fg"><div class="fl">Details</div><textarea id="rdet" placeholder="Describe the situation clearly..."></textarea></div>
+      <button class="btn btn-red btn-full" onclick="submitReport()">Submit Report</button>
+    </div>
+
+    <!-- Chat (private thread with base) -->
+    <div class="tp" id="tp-chat">
+      <div style="margin-bottom:10px;padding:8px 10px;background:var(--bbg);border:1px solid var(--bbd);border-radius:var(--r2);font-size:11px;color:var(--blu);font-family:var(--fm)">
+        🔒 Private channel — only you and Base Station can see this
+      </div>
+      <div class="chat-msgs" id="chatMsgs"></div>
+      <div class="chat-row">
+        <input type="text" id="chatIn" placeholder="Message base station..." onkeydown="if(event.key==='Enter')sendChat()">
+        <button class="btn btn-red" onclick="sendChat()">Send</button>
+      </div>
+
+      <!-- Broadcast section -->
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--br)">
+        <div style="font-size:10px;color:var(--mu);font-family:var(--fm);margin-bottom:8px;letter-spacing:1px">📢 BROADCAST (from base station)</div>
+        <div id="broadcastMsgs" style="max-height:100px;overflow-y:auto;display:flex;flex-direction:column;gap:5px"></div>
+      </div>
+    </div>
+
+    <!-- First Aid -->
+    <div class="tp" id="tp-aid">
+      <div class="ag2">
+        <div class="ac" onclick="showAid('bleeding')"><div class="ai">🩸</div><div class="at">Bleeding</div><div class="ad">Pressure & elevation</div></div>
+        <div class="ac" onclick="showAid('cpr')"><div class="ai">❤️</div><div class="at">CPR</div><div class="ad">30:2 cycle</div></div>
+        <div class="ac" onclick="showAid('burn')"><div class="ai">🔥</div><div class="at">Burns</div><div class="ad">Cool water 10 min</div></div>
+        <div class="ac" onclick="showAid('fracture')"><div class="ai">🦴</div><div class="at">Fracture</div><div class="ad">Immobilize</div></div>
+        <div class="ac" onclick="showAid('drowning')"><div class="ai">🌊</div><div class="at">Drowning</div><div class="ad">CPR + recovery</div></div>
+        <div class="ac" onclick="showAid('shock')"><div class="ai">⚡</div><div class="at">Shock</div><div class="ad">Lay flat, raise legs</div></div>
+      </div>
+    </div>
+
+    <!-- My Reports -->
+    <div class="tp" id="tp-mine">
+      <div id="mineList"><div style="color:var(--mu);text-align:center;padding:18px;font-size:12px">Loading...</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let uname = localStorage.getItem('rl_name') || '';
+let ulat = null, ulon = null, map, um, sm = [], zoneLayers = [];
+let activeDisaster = null, bannerDismissed = false, overlayShownFor = null;
+let lastMsgId = 0, lastBroadcastCount = 0, knownStatuses = {};
+
+window.onload = () => {
+  if (uname) document.getElementById('smod').classList.remove('open');
+  map = L.map('map', {zoomControl: false}).setView([13.0827, 80.2707], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
+  // Check GPS availability upfront
+  if (!navigator.geolocation) {
+    setMStatus('GPS not available in this browser', 'err');
+  } else if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+    // HTTP on non-localhost — geolocation blocked by browser security
+    setMStatus('⚠ GPS requires HTTPS or localhost — use manual coords below', 'warn');
+    showManualCoords();
+  }
+  pollAlert(); setInterval(pollAlert, 3000);
+  chkConn(); setInterval(chkConn, 8000);
+  // Only start chat polling after name is set
+  if (uname) {
+    loadMyChat(); setInterval(loadMyChat, 3000);
+    checkUnread(); setInterval(checkUnread, 5000);
+    loadMine();
+  }
+};
+
+function saveUser() {
+  const n = document.getElementById('sname').value.trim();
+  if (!n) { toast('Enter your name', 'err'); return; }
+  uname = n; localStorage.setItem('rl_name', n);
+  document.getElementById('smod').classList.remove('open');
+  toast('Welcome, ' + n, 'ok');
+  // Start chat polling now that name is set
+  loadMyChat(); setInterval(loadMyChat, 3000);
+  checkUnread(); setInterval(checkUnread, 5000);
+  loadMine();
+}
+
+// ── Disaster alert ─────────────────────────────────────────────────────────
+async function pollAlert() {
+  try {
+    // Send user location so server can check if they are in the alert radius
+    let url = '/api/active_alert';
+    if (ulat && ulon) url += '?lat=' + ulat + '&lon=' + ulon;
+    const d = await (await fetch(url)).json();
+    // If out of range, show info but no alert
+    if (d.out_of_range) {
+      activeDisaster = null;
+      document.getElementById('dbanner').classList.remove('show');
+      const mb = document.getElementById('mbadge');
+      mb.className = 'personal'; mb.textContent = 'NORMAL';
+      document.getElementById('sosEtag').innerHTML = '<div class="sos-etag personal">✓ No active disaster in your area</div>';
+      setMStatus('ℹ Active disaster ' + d.distance_km + ' km away — outside your alert radius', 'warn');
+      clearZones();
+      return;
+    }
+    if (d.active) {
+      const a = d.alert;
+      activeDisaster = a;
+      if (overlayShownFor !== a.id) {
+        overlayShownFor = a.id;
+        showOverlay(a); playBeep();
+      }
+      if (!bannerDismissed) {
+        document.getElementById('dbanner').classList.add('show');
+        document.getElementById('db-txt').textContent = '⚠ ACTIVE: ' + a.type + ' — ' + a.zone;
+        document.getElementById('db-sub').textContent = a.severity.toUpperCase() + ' · ' + a.timestamp;
+      }
+      const mb = document.getElementById('mbadge');
+      mb.className = 'disaster'; mb.textContent = 'DISASTER';
+      document.getElementById('sosEtag').innerHTML = '<div class="sos-etag disaster">⚠ SOS tagged as disaster</div>';
+      if (d.zones) drawZones(d.zones);
+    } else {
+      activeDisaster = null;
+      document.getElementById('dbanner').classList.remove('show');
+      const mb = document.getElementById('mbadge');
+      mb.className = 'personal'; mb.textContent = 'NORMAL';
+      document.getElementById('sosEtag').innerHTML = '<div class="sos-etag personal">✓ Personal emergency mode</div>';
+      clearZones();
+    }
+  } catch(e) {}
+}
+
+function showOverlay(a) {
+  const icons = {Flood:'🌊',Earthquake:'🌍',Fire:'🔥',Tsunami:'🌊',Cyclone:'🌀',Landslide:'⛰️'};
+  document.getElementById('dov-icon').textContent = icons[a.type] || '⚠️';
+  document.getElementById('dov-type').textContent = a.type + ' Alert';
+  document.getElementById('dov-zone').textContent = '📍 Affected zone: ' + a.zone;
+  const se = document.getElementById('dov-sev');
+  se.textContent = a.severity.toUpperCase() + ' SEVERITY';
+  se.className = 'dov-sev ' + (a.severity === 'critical' ? 'critical' : a.severity === 'high' ? 'high' : 'medium');
+  document.getElementById('dov-inst').innerHTML = a.instructions ?
+    a.instructions.split('\n').filter(l=>l.trim()).map(l => '• ' + l).join('<br>') :
+    '• Follow rescue personnel instructions<br>• Move to nearest shelter<br>• Do not return until cleared';
+  document.getElementById('dov').classList.add('show');
+}
+
+// ── Map ────────────────────────────────────────────────────────────────────
+function showManualCoords() {
+  const ms = document.getElementById('mstatus');
+  ms.innerHTML = '⚠ GPS blocked on HTTP — <span onclick="openManualInput()" style="color:var(--blu);cursor:pointer;text-decoration:underline">tap to enter coordinates manually</span>';
+  ms.className = 'mstatus warn';
+}
+function openManualInput() {
+  const lat = prompt('Enter your Latitude (e.g. 13.0827):');
+  if (!lat) return;
+  const lon = prompt('Enter your Longitude (e.g. 80.2707):');
+  if (!lon) return;
+  const lt = parseFloat(lat), ln = parseFloat(lon);
+  if (isNaN(lt)||isNaN(ln)) { toast('Invalid coordinates','err'); return; }
+  ulat = lt; ulon = ln;
+  map.setView([ulat,ulon],15);
+  if (um) map.removeLayer(um);
+  um = L.marker([ulat,ulon],{icon:L.divIcon({className:'',html:'<div style="width:14px;height:14px;background:#ff3355;border:2px solid #fff;border-radius:50%;box-shadow:0 0 12px rgba(255,51,85,.8)"></div>',iconSize:[14,14],iconAnchor:[7,7]})}).addTo(map).bindPopup('📍 '+esc(uname)+' (manual)').openPopup();
+  setMStatus('📍 Manual: '+ulat.toFixed(4)+', '+ulon.toFixed(4),'ok');
+  toast('Location set','ok');
+}
+function getLoc() {
+  if (!navigator.geolocation) {
+    setMStatus('GPS not supported in this browser','err');
+    return;
+  }
+  // HTTP on non-localhost: browser silently blocks geolocation
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+    openManualInput();
+    return;
+  }
+  setMStatus('Getting location...','warn');
+  navigator.geolocation.getCurrentPosition(
+    p => {
+      ulat = p.coords.latitude; ulon = p.coords.longitude;
+      map.setView([ulat,ulon],15);
+      if (um) map.removeLayer(um);
+      um = L.marker([ulat,ulon],{icon:L.divIcon({className:'',html:'<div style="width:14px;height:14px;background:#ff3355;border:2px solid #fff;border-radius:50%;box-shadow:0 0 12px rgba(255,51,85,.8)"></div>',iconSize:[14,14],iconAnchor:[7,7]})}).addTo(map).bindPopup('📍 '+esc(uname)).openPopup();
+      setMStatus('📍 '+ulat.toFixed(5)+', '+ulon.toFixed(5),'ok');
+      toast('Location acquired','ok');
+    },
+    err => {
+      const m={1:'Permission denied',2:'GPS unavailable',3:'GPS timed out'};
+      setMStatus((m[err.code]||'GPS failed')+' — enter manually','err');
+      openManualInput();
+    },
+    {enableHighAccuracy:true,timeout:10000,maximumAge:0}
+  );
+}
+
+function showShelters() {
+  fetch('/api/shelters').then(r=>r.json()).then(ss => {
+    sm.forEach(m => map.removeLayer(m)); sm = [];
+    ss.forEach(s => {
+      const m = L.marker([s.lat, s.lon], {
+        icon: L.divIcon({className:'', html:'<div style="background:#00e5a0;color:#000;padding:3px 8px;border-radius:5px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 2px 8px rgba(0,229,160,.4)">🏥 ' + esc(s.name) + '</div>', iconSize:[110,18], iconAnchor:[55,9]})
+      }).addTo(map).bindPopup('<b>' + esc(s.name) + '</b><br>Cap: ' + s.capacity);
+      sm.push(m);
+      if (ulat && ulon) L.polyline([[ulat,ulon],[s.lat,s.lon]], {color:'#00e5a0',weight:2,dashArray:'5 4',opacity:.5}).addTo(map);
+    });
+    setMStatus('🏥 ' + ss.length + ' shelters', 'ok');
+    toast('Shelters loaded', 'ok');
+  });
+}
+
+function drawZones(zones) {
+  clearZones();
+  zones.forEach(z => {
+    try {
+      const coords = JSON.parse(z.coordinates);
+      const poly = L.polygon(coords.map(c => [c.lat, c.lng]), {
+        color: z.color || '#ff3355', fillColor: z.color || '#ff3355',
+        fillOpacity: .15, weight: 2, dashArray: '6 4'
+      }).addTo(map).bindPopup('<b>⚠ ' + z.name + '</b><br>' + z.type);
+      zoneLayers.push(poly);
+    } catch(e) {}
+  });
+}
+function clearZones() { zoneLayers.forEach(l => map.removeLayer(l)); zoneLayers = []; }
+
+// ── SOS ────────────────────────────────────────────────────────────────────
+async function sendSOS() {
+  const btn = document.getElementById('sosBtn');
+  btn.classList.add('busy'); btn.disabled = true;
+  document.getElementById('sosStatus').textContent = '📡 Sending SOS...';
+  if (!ulat || !ulon) {
+    await new Promise(r => navigator.geolocation.getCurrentPosition(
+      p => { ulat = p.coords.latitude; ulon = p.coords.longitude; r(); },
+      () => r(), {timeout: 4000}
+    ));
+  }
+  try {
+    const res = await fetch('/api/sos', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name: uname || 'Unknown', lat: ulat, lon: ulon, message: '🚨 SOS — Need immediate help!'})
+    });
+    const data = await res.json();
+    const tag = data.emergency_type === 'disaster' ? '⚠ Tagged as DISASTER emergency' : '✓ Personal emergency';
+    document.getElementById('sosStatus').textContent = '✅ SOS sent — ' + tag;
+    toast('SOS sent!', 'ok');
+  } catch(e) {
+    document.getElementById('sosStatus').textContent = '❌ Failed — check connection';
+    toast('SOS failed', 'err');
+  }
+  btn.classList.remove('busy'); btn.disabled = false;
+}
+
+// ── Report ─────────────────────────────────────────────────────────────────
+async function submitReport() {
+  const t = document.getElementById('rtype').value;
+  const l = document.getElementById('rloc').value.trim();
+  const d = document.getElementById('rdet').value.trim();
+  const s = document.getElementById('rsev').value;
+  if (!t || !l || !d) { toast('Fill all fields', 'err'); return; }
+  try {
+    await fetch('/api/submit_report', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name: uname, location: l, type: t, details: d, severity: s, lat: ulat, lon: ulon})
+    });
+    toast('Report submitted!', 'ok');
+    document.getElementById('rtype').value = '';
+    document.getElementById('rloc').value = '';
+    document.getElementById('rdet').value = '';
+    loadMine();
+  } catch(e) { toast('Submit failed', 'err'); }
+}
+
+// ── Private Chat ───────────────────────────────────────────────────────────
+async function sendChat() {
+  const i = document.getElementById('chatIn'), c = i.value.trim();
+  if (!c) return;
+  try {
+    await fetch('/api/send_message', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({sender: uname || 'Field', role: 'field', content: c, thread: uname})
+    });
+    i.value = '';
+    loadMyChat();
+  } catch(e) { toast('Message failed', 'err'); }
+}
+
+async function loadMyChat() {
+  if (!uname) return;
+  try {
+    // Load private thread
+    const msgs = await (await fetch('/api/messages/thread/' + encodeURIComponent(uname))).json();
+    const box = document.getElementById('chatMsgs');
+    const atBot = box.scrollHeight - box.scrollTop <= box.clientHeight + 10;
+    box.innerHTML = msgs.map(m =>
+      '<div class="msg ' + m.role + '"><div class="mw">' + esc(m.sender) + ' · ' + m.timestamp + '</div>' + esc(m.content) + '</div>'
+    ).join('') || '<div class="msg sys">Private channel open — say hello to base station</div>';
+    if (atBot) box.scrollTop = box.scrollHeight;
+
+    // Load broadcast messages
+    const bcMsgs = await (await fetch('/api/messages/broadcast')).json();
+    const bcBox = document.getElementById('broadcastMsgs');
+    bcBox.innerHTML = bcMsgs.map(m =>
+      '<div class="msg broadcast"><div class="mw">📢 ' + esc(m.sender) + ' · ' + m.timestamp + '</div>' + esc(m.content) + '</div>'
+    ).join('') || '<div style="font-size:11px;color:var(--mu);font-family:var(--fm);text-align:center;padding:6px">No broadcasts yet</div>';
+  } catch(e) {}
+}
+
+async function checkUnread() {
+  if (!uname) return;
+  try {
+    const d = await (await fetch('/api/messages/unread_check/' + encodeURIComponent(uname))).json();
+    const badge = document.getElementById('chat-badge');
+    const notif = document.getElementById('reply-notif');
+    if (d.unread > 0) {
+      badge.textContent = d.unread; badge.style.display = 'flex';
+      notif.classList.add('show');
+      document.getElementById('rn-txt').textContent = 'Base Station replied (' + d.unread + ' new) — tap to view';
+    } else {
+      badge.style.display = 'none';
+      notif.classList.remove('show');
+    }
+  } catch(e) {}
+}
+
+// ── Mine Reports ───────────────────────────────────────────────────────────
+async function loadMine() {
+  try {
+    const rows = await (await fetch('/api/my_reports')).json();
+    const el = document.getElementById('mineList');
+    if (!rows.length) { el.innerHTML = '<div style="color:var(--mu);text-align:center;padding:18px;font-size:12px">No reports yet.</div>'; return; }
+    el.innerHTML = rows.map(r => {
+      const wasUpdated = knownStatuses[r.id] && knownStatuses[r.id] !== r.status;
+      knownStatuses[r.id] = r.status;
+      return '<div class="ri' + (wasUpdated ? ' updated' : '') + '"><div class="ri-top"><span style="font-weight:600;font-size:13px">' + esc(r.type) + '</span><span class="badge badge-' + r.severity + '">' + r.severity + '</span><span class="badge badge-' + r.status + '">' + r.status + '</span><span class="badge badge-' + (r.emergency_type||'personal') + '">' + (r.emergency_type||'personal') + '</span></div><div class="ri-meta">📍 ' + esc(r.location) + ' · ' + r.timestamp + '</div><div class="ri-det">' + esc(r.details).substring(0,80) + (r.details.length>80?'…':'') + '</div></div>';
+    }).join('');
+  } catch(e) {}
+}
+
+// ── First Aid ──────────────────────────────────────────────────────────────
+const aids = {
+  bleeding:{t:'🩸 Bleeding',s:['Apply firm pressure with clean cloth','Do NOT remove cloth — add more on top','Raise limb above heart level','Hold pressure 10+ minutes','Call 112 for severe bleeding']},
+  cpr:{t:'❤️ CPR',s:['Check response — tap and shout','Call 112 immediately','Tilt head back, lift chin','30 hard compressions (2 inches deep)','2 rescue breaths','Repeat 30:2 until help arrives']},
+  burn:{t:'🔥 Burns',s:['Cool under cold running water 10 min','NO ice, butter or toothpaste','Remove jewelry near burn','Cover loosely with clean cloth','Do NOT burst blisters','Seek help for large/deep burns']},
+  fracture:{t:'🦴 Fracture',s:['Do NOT straighten limb','Immobilize above and below break','Pad with cloth for support','Apply cold pack wrapped in cloth','Keep person still and calm','Call 112 for severe fractures']},
+  drowning:{t:'🌊 Drowning',s:['Remove from water safely','Check breathing immediately','Start CPR if not breathing','Recovery position if breathing','Remove wet clothing, keep warm','Call 112 immediately']},
+  shock:{t:'⚡ Shock',s:['Lay flat on back','Raise legs 12 inches','No food or water','Keep warm with blanket','Loosen tight clothing','Call 112 — monitor breathing']}
+};
+function showAid(k) { const d=aids[k]; document.getElementById('aidTitle').textContent=d.t; document.getElementById('aidContent').innerHTML=d.s.map((s,i)=>'<div class="as"><div class="an">'+(i+1)+'</div><div>'+s+'</div></div>').join(''); document.getElementById('aidModal').classList.add('open'); }
+function closeAid() { document.getElementById('aidModal').classList.remove('open'); }
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+function openTab(n) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  document.querySelectorAll('.tp').forEach(p => p.classList.remove('on'));
+  document.getElementById('tab-' + n).classList.add('on');
+  document.getElementById('tp-' + n).classList.add('on');
+  if (n === 'chat') {
+    // Clear unread badge when chat tab opened
+    document.getElementById('chat-badge').style.display = 'none';
+    document.getElementById('reply-notif').classList.remove('show');
+    setTimeout(() => { const b = document.getElementById('chatMsgs'); b.scrollTop = b.scrollHeight; }, 100);
+  }
+  if (n === 'mine') loadMine();
+}
+
+// ── Utils ──────────────────────────────────────────────────────────────────
+async function chkConn() {
+  const p = document.getElementById('cpill'), t = document.getElementById('ctext');
+  try { await fetch('/api/shelters'); p.className='cpill ok'; t.textContent='Connected'; }
+  catch { p.className='cpill off'; t.textContent='Offline'; }
+}
+function setMStatus(m, t) { const e = document.getElementById('mstatus'); e.textContent = m; e.className = 'mstatus ' + (t||''); }
+function call112() { if(/Android|iPhone/i.test(navigator.userAgent)) window.location.href='tel:112'; else toast('Call 112 now!','warn'); }
+function playBeep() { try { const ctx=new(window.AudioContext||window.webkitAudioContext)(); [0,.3,.6].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.setValueAtTime(.4,ctx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+t+.25);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.25);}); } catch(e){} }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function toast(m, t) { const w=document.getElementById('toasts'),e=document.createElement('div'); e.className='toast '+(t||''); e.textContent=m; w.appendChild(e); setTimeout(()=>e.remove(),3000); }
+</script>
+</body>
+</html>
